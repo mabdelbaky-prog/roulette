@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>🎡 Giza Roulette</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Righteous&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #0d0d1a;
+    --surface: #1a1a2e;
+    --surface2: #16213e;
+    --accent: #e94560;
+    --gold: #f5c518;
+    --teal: #00d4aa;
+    --purple: #7c3aed;
+    --text: #e8e8f0;
+    --muted: #7a7a9a;
+    --border: rgba(255,255,255,0.08);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Nunito', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+    background-image:
+      radial-gradient(ellipse at 20% 20%, rgba(124,58,237,0.12) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 80%, rgba(233,69,96,0.10) 0%, transparent 60%),
+      radial-gradient(ellipse at 50% 50%, rgba(0,212,170,0.04) 0%, transparent 70%);
+  }
+
+  /* HEADER */
+  .header {
+    text-align: center;
+    padding: 36px 20px 20px;
+    position: relative;
+  }
+  .header h1 {
+    font-family: 'Righteous', cursive;
+    font-size: clamp(2rem, 5vw, 3.2rem);
+    background: linear-gradient(135deg, var(--gold) 0%, var(--accent) 50%, var(--teal) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    letter-spacing: 2px;
+  }
+  .header p {
+    color: var(--muted);
+    font-size: 0.95rem;
+    margin-top: 6px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+  .stars {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .star {
+    position: absolute;
+    width: 3px; height: 3px;
+    background: white;
+    border-radius: 50%;
+    animation: twinkle 3s infinite;
+  }
+
+  /* MAIN LAYOUT */
+  .main {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 24px;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 0 20px 40px;
+    align-items: start;
+  }
+  @media (max-width: 780px) {
+    .main { grid-template-columns: 1fr; }
+    .panel-left, .panel-right { order: 2; }
+    .wheel-center { order: 1; }
+  }
+
+  /* PANELS */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 20px;
+    backdrop-filter: blur(10px);
+  }
+  .panel-title {
+    font-family: 'Righteous', cursive;
+    font-size: 1rem;
+    color: var(--gold);
+    letter-spacing: 1px;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* NAMES INPUT */
+  textarea.names-box {
+    width: 100%;
+    background: rgba(0,0,0,0.3);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    color: var(--text);
+    font-family: 'Nunito', sans-serif;
+    font-size: 0.88rem;
+    padding: 12px;
+    resize: vertical;
+    min-height: 130px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  textarea.names-box:focus { border-color: var(--teal); }
+  textarea.names-box::placeholder { color: var(--muted); }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 18px;
+    border-radius: 10px;
+    border: none;
+    cursor: pointer;
+    font-family: 'Nunito', sans-serif;
+    font-weight: 700;
+    font-size: 0.88rem;
+    transition: all 0.2s;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-teal { background: var(--teal); color: #0d0d1a; }
+  .btn-teal:hover { filter: brightness(1.1); }
+  .btn-accent { background: var(--accent); color: white; }
+  .btn-accent:hover { filter: brightness(1.1); }
+  .btn-ghost {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+  .btn-ghost:hover { border-color: var(--muted); color: var(--text); }
+  .btn-gold { background: var(--gold); color: #0d0d1a; }
+  .btn-gold:hover { filter: brightness(1.1); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+
+  /* NAMES LIST */
+  .names-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 12px;
+    max-height: 120px;
+    overflow-y: auto;
+  }
+  .chip {
+    background: rgba(124,58,237,0.2);
+    border: 1px solid rgba(124,58,237,0.4);
+    border-radius: 20px;
+    padding: 3px 12px;
+    font-size: 0.8rem;
+    color: #c4b5fd;
+  }
+  .chip.winner-1 {
+    background: rgba(245,197,24,0.2);
+    border-color: var(--gold);
+    color: var(--gold);
+  }
+  .chip.winner-2 {
+    background: rgba(233,69,96,0.2);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  /* FILE UPLOAD */
+  .file-drop {
+    border: 2px dashed var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.2s;
+    margin-top: 10px;
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+  .file-drop:hover { border-color: var(--teal); color: var(--teal); }
+  .file-drop input { display: none; }
+
+  /* WHEEL CENTER */
+  .wheel-center {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+  }
+  .wheel-wrap {
+    position: relative;
+    width: 320px;
+    height: 320px;
+  }
+  .wheel-wrap canvas {
+    border-radius: 50%;
+    box-shadow: 0 0 40px rgba(124,58,237,0.3), 0 0 80px rgba(233,69,96,0.15);
+  }
+  .wheel-pointer {
+    position: absolute;
+    top: -18px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 0;
+    height: 0;
+    border-left: 14px solid transparent;
+    border-right: 14px solid transparent;
+    border-top: 28px solid var(--gold);
+    filter: drop-shadow(0 0 8px var(--gold));
+    z-index: 10;
+  }
+  .wheel-center-dot {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%,-50%);
+    width: 24px; height: 24px;
+    background: var(--bg);
+    border: 3px solid var(--gold);
+    border-radius: 50%;
+    z-index: 10;
+  }
+
+  /* SPIN BUTTON */
+  .spin-btn {
+    font-family: 'Righteous', cursive;
+    font-size: 1.1rem;
+    padding: 14px 40px;
+    border-radius: 50px;
+    border: none;
+    cursor: pointer;
+    background: linear-gradient(135deg, var(--accent), var(--purple));
+    color: white;
+    letter-spacing: 2px;
+    box-shadow: 0 4px 20px rgba(233,69,96,0.4);
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .spin-btn::before {
+    content: '';
+    position: absolute;
+    top: -50%; left: -50%;
+    width: 200%; height: 200%;
+    background: radial-gradient(circle, rgba(255,255,255,0.15) 0%, transparent 60%);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .spin-btn:hover::before { opacity: 1; }
+  .spin-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(233,69,96,0.5); }
+  .spin-btn:active { transform: translateY(0); }
+  .spin-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  /* WINNERS ROUND */
+  .round-winners {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 16px;
+  }
+  .winner-slot {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    margin-bottom: 8px;
+    font-weight: 700;
+  }
+  .winner-slot:last-child { margin-bottom: 0; }
+  .winner-slot.slot-1 {
+    background: rgba(245,197,24,0.12);
+    border: 1px solid rgba(245,197,24,0.3);
+  }
+  .winner-slot.slot-2 {
+    background: rgba(233,69,96,0.12);
+    border: 1px solid rgba(233,69,96,0.3);
+  }
+  .slot-badge {
+    font-family: 'Righteous', cursive;
+    font-size: 0.75rem;
+    padding: 3px 8px;
+    border-radius: 20px;
+    white-space: nowrap;
+  }
+  .slot-1 .slot-badge { background: var(--gold); color: #0d0d1a; }
+  .slot-2 .slot-badge { background: var(--accent); color: white; }
+  .slot-name { flex: 1; font-size: 1rem; }
+  .slot-empty { color: var(--muted); font-size: 0.85rem; font-style: italic; font-weight: 400; }
+
+  /* WINNERS TABLE */
+  .winners-section {
+    max-width: 1100px;
+    margin: 0 auto 40px;
+    padding: 0 20px;
+  }
+  .winners-section .panel-title {
+    font-size: 1.2rem;
+    margin-bottom: 16px;
+  }
+  .winners-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .winners-table th {
+    text-align: left;
+    padding: 10px 14px;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+  }
+  .winners-table td {
+    padding: 12px 14px;
+    font-size: 0.9rem;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+  }
+  .winners-table tr:hover td { background: rgba(255,255,255,0.02); }
+  .badge-1 { background: var(--gold); color: #0d0d1a; font-size: 0.7rem; padding: 2px 8px; border-radius: 10px; font-weight: 800; }
+  .badge-2 { background: var(--accent); color: white; font-size: 0.7rem; padding: 2px 8px; border-radius: 10px; font-weight: 800; }
+
+  /* NOTIFICATION */
+  .notif {
+    position: fixed;
+    top: 24px; right: 24px;
+    background: var(--surface2);
+    border: 1px solid var(--teal);
+    border-radius: 14px;
+    padding: 14px 20px;
+    font-weight: 700;
+    color: var(--teal);
+    font-size: 0.9rem;
+    z-index: 1000;
+    animation: slideIn 0.3s ease;
+    max-width: 280px;
+  }
+  .notif.error { border-color: var(--accent); color: var(--accent); }
+  @keyframes slideIn {
+    from { transform: translateX(100%); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
+  }
+
+  /* COUNT BADGE */
+  .count-badge {
+    background: rgba(124,58,237,0.3);
+    border: 1px solid rgba(124,58,237,0.5);
+    border-radius: 20px;
+    padding: 2px 10px;
+    font-size: 0.8rem;
+    color: #c4b5fd;
+    font-weight: 700;
+  }
+
+  @keyframes twinkle {
+    0%, 100% { opacity: 0.2; transform: scale(1); }
+    50% { opacity: 1; transform: scale(1.5); }
+  }
+
+  .divider { height: 1px; background: var(--border); margin: 14px 0; }
+
+  .new-round-btn {
+    width: 100%;
+    padding: 12px;
+    border-radius: 12px;
+    border: 1px dashed var(--teal);
+    background: transparent;
+    color: var(--teal);
+    font-family: 'Nunito', sans-serif;
+    font-weight: 700;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-top: 12px;
+  }
+  .new-round-btn:hover { background: rgba(0,212,170,0.08); }
+</style>
+</head>
+<body>
+
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback } = React;
+
+// ─── CONFIG ───────────────────────────────────────────────
+const SUPABASE_URL  = 'https://yaduorvfolbsfdohbbhv.supabase.co';
+const SUPABASE_KEY  = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlhZHVvcnZmb2xic2Zkb2hiYmh2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkwMDkzMTIsImV4cCI6MjA5NDU4NTMxMn0.z9pUXPG0PAZ0JCfohsMEDMGbyAH5amIjq7Z4drh8hDU';
+const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const COLORS = [
+  '#e94560','#7c3aed','#00d4aa','#f5c518','#f97316',
+  '#3b82f6','#ec4899','#10b981','#8b5cf6','#ef4444',
+  '#06b6d4','#a3e635','#fb923c','#6366f1','#14b8a6',
+  '#f43f5e','#84cc16','#0ea5e9','#d946ef','#fbbf24'
+];
+
+// ─── WHEEL ────────────────────────────────────────────────
+function WheelCanvas({ names, spinning, rotation }) {
+  const canvasRef = useRef(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const size = 320;
+    const cx = size / 2, cy = size / 2, r = size / 2 - 4;
+
+    ctx.clearRect(0, 0, size, size);
+
+    if (names.length === 0) {
+      ctx.fillStyle = '#1a1a2e';
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#7a7a9a';
+      ctx.font = 'bold 14px Nunito';
+      ctx.textAlign = 'center';
+      ctx.fillText('Add names to begin', cx, cy);
+      return;
+    }
+
+    const seg = (Math.PI * 2) / names.length;
+    names.forEach((name, i) => {
+      const start = rotation + i * seg;
+      const end = start + seg;
+      // Segment
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, r, start, end);
+      ctx.closePath();
+      ctx.fillStyle = COLORS[i % COLORS.length];
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Label
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(start + seg / 2);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = 'rgba(0,0,0,0.8)';
+      ctx.font = `bold ${Math.min(13, 120 / names.length + 7)}px Nunito`;
+      const label = name.length > 14 ? name.slice(0, 13) + '…' : name;
+      ctx.fillText(label, r - 10, 5);
+      ctx.restore();
+    });
+
+    // Rim
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+  }, [names, rotation]);
+
+  return <canvas ref={canvasRef} width={320} height={320} />;
+}
+
+
+
+// ─── STARS ────────────────────────────────────────────────
+function Stars() {
+  const stars = Array.from({length: 30}, (_, i) => ({
+    id: i,
+    left: Math.random() * 100,
+    top: Math.random() * 100,
+    delay: Math.random() * 3,
+    size: Math.random() * 2 + 1,
+  }));
+  return (
+    <div className="stars">
+      {stars.map(s => (
+        <div key={s.id} className="star" style={{
+          left: s.left + '%', top: s.top + '%',
+          width: s.size + 'px', height: s.size + 'px',
+          animationDelay: s.delay + 's',
+        }}/>
+      ))}
+    </div>
+  );
+}
+
+// ─── MAIN APP ─────────────────────────────────────────────
+function App() {
+  const [names, setNames] = useState([]);
+  const [pasteText, setPasteText] = useState('');
+  const [spinning, setSpinning] = useState(false);
+  const [rotation, setRotation] = useState(0);
+  const [winner1, setWinner1] = useState(null);
+  const [winner2, setWinner2] = useState(null);
+  const [winners, setWinners] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [notif, setNotif] = useState(null);
+  const rotRef = useRef(0);
+  const rafRef = useRef(null);
+  const phaseRef = useRef(0); // 0=idle, 1=spin1, 2=spin2, 3=done
+
+  const showNotif = (msg, type='ok') => {
+    setNotif({ msg, type });
+    setTimeout(() => setNotif(null), 3500);
+  };
+
+  // Load winners
+  useEffect(() => {
+    fetchWinners();
+  }, []);
+
+  const fetchWinners = async () => {
+    setLoading(true);
+    const { data, error } = await supabase
+      .from('roulette_winners')
+      .select('*')
+      .order('won_at', { ascending: false });
+    if (!error) setWinners(data || []);
+    setLoading(false);
+  };
+
+  const saveWinner = async (name, position) => {
+    const { error } = await supabase
+      .from('roulette_winners')
+      .insert({ name, position });
+    if (!error) fetchWinners();
+  };
+
+  // Parse names from text
+  const parseNames = (text) => {
+    return text.split(/[\n,;]+/)
+      .map(n => n.trim())
+      .filter(n => n.length > 0);
+  };
+
+  const addNames = () => {
+    const parsed = parseNames(pasteText);
+    if (!parsed.length) return showNotif('No names found!', 'error');
+    const merged = [...new Set([...names, ...parsed])];
+    setNames(merged);
+    setPasteText('');
+    showNotif(`✅ ${parsed.length} name(s) added`);
+  };
+
+  const handleFile = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const parsed = parseNames(ev.target.result);
+      const merged = [...new Set([...names, ...parsed])];
+      setNames(merged);
+      showNotif(`✅ ${parsed.length} name(s) loaded from file`);
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  const clearAll = () => {
+    setNames([]);
+    setWinner1(null);
+    setWinner2(null);
+    phaseRef.current = 0;
+  };
+
+  // ─── SPIN LOGIC ──────────────────────────────────────────
+  const spinWheel = useCallback((currentNames, onDone) => {
+    const totalSpins = (5 + Math.random() * 5) * Math.PI * 2;
+    const duration = 4000 + Math.random() * 1500;
+    const start = performance.now();
+    const startRot = rotRef.current;
+
+    const animate = (now) => {
+      const elapsed = now - start;
+      const t = Math.min(elapsed / duration, 1);
+      // Ease out cubic
+      const ease = 1 - Math.pow(1 - t, 3);
+      const current = startRot + totalSpins * ease;
+      rotRef.current = current;
+      setRotation(current);
+
+      if (t < 1) {
+        rafRef.current = requestAnimationFrame(animate);
+      } else {
+        // Determine winner: which segment is under the pointer (top = -PI/2)
+        const seg = (Math.PI * 2) / currentNames.length;
+        // Normalize rotation
+        const norm = ((current % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+        // Pointer is at top = angle 0 after removing offset
+        // The pointer angle in wheel space = (2PI - norm) mod 2PI
+        const pointerAngle = ((Math.PI * 2 * 2 - norm) % (Math.PI * 2));
+        const idx = Math.floor(pointerAngle / seg) % currentNames.length;
+        onDone(idx);
+      }
+    };
+    rafRef.current = requestAnimationFrame(animate);
+  }, []);
+
+  const fireConfetti = () => {
+    confetti({ particleCount: 120, spread: 80, origin: { y: 0.5 }, colors: ['#f5c518','#e94560','#00d4aa','#7c3aed'] });
+  };
+
+  const startSpin = () => {
+    if (spinning || names.length < 2) return;
+    setSpinning(true);
+    setWinner1(null);
+    setWinner2(null);
+    phaseRef.current = 1;
+
+    // SPIN 1
+    spinWheel(names, (idx) => {
+      const w1 = names[idx];
+      setWinner1(w1);
+      fireConfetti();
+      saveWinner(w1, 1);
+
+      const remaining = names.filter((_, i) => i !== idx);
+      phaseRef.current = 2;
+
+      // SPIN 2 after delay
+      setTimeout(() => {
+        spinWheel(remaining, (idx2) => {
+          const w2 = remaining[idx2];
+          setWinner2(w2);
+          fireConfetti();
+          setTimeout(fireConfetti, 400);
+          saveWinner(w2, 2);
+          setSpinning(false);
+          phaseRef.current = 3;
+        });
+      }, 2000);
+    });
+  };
+
+  const newRound = () => {
+    setWinner1(null);
+    setWinner2(null);
+    phaseRef.current = 0;
+  };
+
+  const displayNames = names.map(n => ({
+    name: n,
+    cls: n === winner1 ? 'winner-1' : n === winner2 ? 'winner-2' : ''
+  }));
+
+  const formatDate = (iso) => {
+    const d = new Date(iso);
+    return d.toLocaleString('en-GB', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' });
+  };
+
+  return (
+    <div>
+      {notif && <div className={`notif ${notif.type === 'error' ? 'error' : ''}`}>{notif.msg}</div>}
+
+      {/* HEADER */}
+      <div className="header">
+        <Stars/>
+        <h1>🎡 GIZA ROULETTE</h1>
+        <p>Spin the wheel · Find your winners</p>
+      </div>
+
+      {/* MAIN GRID */}
+      <div className="main">
+
+        {/* LEFT PANEL */}
+        <div className="panel panel-left">
+          <div className="panel-title">
+            📋 Names
+            {names.length > 0 && <span className="count-badge">{names.length}</span>}
+          </div>
+
+          <textarea
+            className="names-box"
+            placeholder={"Paste names here, one per line or comma-separated:\n\nAhmed\nFatma, Sara\nKarim"}
+            value={pasteText}
+            onChange={e => setPasteText(e.target.value)}
+          />
+
+          <div className="btn-row">
+            <button className="btn btn-teal" onClick={addNames}>+ Add Names</button>
+            <label className="btn btn-ghost" style={{cursor:'pointer'}}>
+              📁 Upload File
+              <input type="file" accept=".txt,.csv" onChange={handleFile} style={{display:'none'}}/>
+            </label>
+          </div>
+
+          {names.length > 0 && <>
+            <div className="divider"/>
+            <div style={{fontSize:'0.8rem', color:'var(--muted)', marginBottom:'6px'}}>
+              {winner1 && <><span style={{color:'var(--gold)'}}>🥇</span> = 1st winner &nbsp;</>}
+              {winner2 && <><span style={{color:'var(--accent)'}}>🥈</span> = 2nd winner</>}
+            </div>
+            <div className="names-chips">
+              {displayNames.map((d, i) => (
+                <span key={i} className={`chip ${d.cls}`}>{d.name}</span>
+              ))}
+            </div>
+            <button className="btn btn-ghost" style={{marginTop:'12px', width:'100%', justifyContent:'center'}} onClick={clearAll}>
+              🗑 Clear All
+            </button>
+          </>}
+        </div>
+
+        {/* CENTER */}
+        <div className="wheel-center">
+          <div className="wheel-wrap">
+            <div className="wheel-pointer"/>
+            <WheelCanvas names={names} spinning={spinning} rotation={rotation}/>
+            <div className="wheel-center-dot"/>
+          </div>
+
+
+          <button
+            className="spin-btn"
+            onClick={startSpin}
+            disabled={spinning || names.length < 2}
+          >
+            {spinning ? '🌀 SPINNING…' : '🎰 SPIN!'}
+          </button>
+        </div>
+
+        {/* RIGHT PANEL */}
+        <div className="panel panel-right">
+          <div className="panel-title">🏆 This Round</div>
+
+          <div className="round-winners">
+            <div className="winner-slot slot-1">
+              <span className="slot-badge">1ST</span>
+              {winner1
+                ? <span className="slot-name">{winner1}</span>
+                : <span className="slot-empty">Awaiting spin…</span>}
+            </div>
+            <div className="winner-slot slot-2">
+              <span className="slot-badge">2ND</span>
+              {winner2
+                ? <span className="slot-name">{winner2}</span>
+                : <span className="slot-empty">Awaiting spin…</span>}
+            </div>
+          </div>
+
+          {phaseRef.current === 3 && (
+            <button className="new-round-btn" onClick={newRound}>
+              🔄 New Round
+            </button>
+          )}
+
+          <div className="divider" style={{marginTop:'20px'}}/>
+          <div className="panel-title" style={{fontSize:'0.9rem', marginBottom:'8px'}}>📊 Quick Stats</div>
+          <div style={{fontSize:'0.85rem', color:'var(--muted)', lineHeight:'1.8'}}>
+            <div>Total spins recorded: <strong style={{color:'var(--text)'}}>{winners.length}</strong></div>
+            <div>Unique winners: <strong style={{color:'var(--text)'}}>{[...new Set(winners.map(w => w.name))].length}</strong></div>
+          </div>
+        </div>
+      </div>
+
+      {/* WINNERS HISTORY */}
+      <div className="winners-section">
+        <div className="panel">
+          <div className="panel-title" style={{fontSize:'1.1rem', justifyContent:'space-between'}}>
+            <span>🏅 Winners History</span>
+            <button className="btn btn-ghost" style={{fontSize:'0.8rem', padding:'5px 12px'}} onClick={fetchWinners}>↺ Refresh</button>
+          </div>
+
+          {loading ? (
+            <p style={{color:'var(--muted)', textAlign:'center', padding:'20px'}}>Loading…</p>
+          ) : winners.length === 0 ? (
+            <p style={{color:'var(--muted)', textAlign:'center', padding:'20px'}}>No winners yet — start spinning! 🎡</p>
+          ) : (
+            <table className="winners-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Name</th>
+                  <th>Position</th>
+                  <th>Date & Time</th>
+                </tr>
+              </thead>
+              <tbody>
+                {winners.map((w, i) => (
+                  <tr key={w.id}>
+                    <td style={{color:'var(--muted)'}}>{i + 1}</td>
+                    <td style={{fontWeight:700}}>{w.name}</td>
+                    <td>
+                      {w.position === 1
+                        ? <span className="badge-1">🥇 1st</span>
+                        : <span className="badge-2">🥈 2nd</span>}
+                    </td>
+                    <td style={{color:'var(--muted)', fontSize:'0.82rem'}}>{formatDate(w.won_at)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
